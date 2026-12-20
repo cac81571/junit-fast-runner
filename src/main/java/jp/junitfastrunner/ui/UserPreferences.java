@@ -11,6 +11,9 @@ import java.util.Properties;
  * Persists user settings (last project directory, system properties) to ~/.junit-fast-runner.properties.
  */
 public class UserPreferences {
+    /** Number of external editors that can be configured. */
+    public static final int EDITOR_SLOTS = 3;
+
     private static final String KEY_PROJECT_DIR = "projectDir";
     private static final String KEY_SYS_PROPS = "systemProperties";
 
@@ -53,6 +56,22 @@ public class UserPreferences {
 
     public void setLastSystemProperties(String sysProps) {
         props.setProperty(KEY_SYS_PROPS, sysProps == null ? "" : sysProps);
+        save();
+    }
+
+    public ExternalEditor getEditor(int index) {
+        String prefix = "editor." + index + ".";
+        return new ExternalEditor(
+                props.getProperty(prefix + "name", ""),
+                props.getProperty(prefix + "command", ""),
+                props.getProperty(prefix + "args", ""));
+    }
+
+    public void setEditor(int index, ExternalEditor editor) {
+        String prefix = "editor." + index + ".";
+        props.setProperty(prefix + "name", editor.name());
+        props.setProperty(prefix + "command", editor.command());
+        props.setProperty(prefix + "args", editor.args());
         save();
     }
 }

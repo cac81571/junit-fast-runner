@@ -195,7 +195,7 @@ public class MainFrame extends JFrame {
             @Override
             public void mouseClicked(MouseEvent e) {
                 if (e.getClickCount() == 2 && SwingUtilities.isLeftMouseButton(e)) {
-                    TreePath path = testTree.getPathForLocation(e.getX(), e.getY());
+                    TreePath path = getRowPathAt(e.getX(), e.getY());
                     if (path != null) {
                         testTree.setSelectionPath(path);
                         runSelectedNode();
@@ -210,26 +210,76 @@ public class MainFrame extends JFrame {
 
             private void maybeShowPopup(MouseEvent e) {
                 if (!e.isPopupTrigger()) return;
-                TreePath path = testTree.getPathForLocation(e.getX(), e.getY());
+                TreePath path = getRowPathAt(e.getX(), e.getY());
                 if (path == null) return;
                 testTree.setSelectionPath(path);
                 DefaultMutableTreeNode node = (DefaultMutableTreeNode) path.getLastPathComponent();
                 Object obj = node.getUserObject();
                 JPopupMenu menu = new JPopupMenu();
-                if (obj instanceof ClassNodeData) {
+                Path sourceFile = null;
+                int line = 1;
+                if (obj instanceof ClassNodeData cnd) {
                     JMenuItem runCls = new JMenuItem("このクラスを実行");
                     runCls.addActionListener(ev -> runSelectedNode());
                     menu.add(runCls);
-                } else if (obj instanceof MethodNodeData) {
+                    sourceFile = cnd.classInfo.getSourceFile();
+                } else if (obj instanceof MethodNodeData mnd) {
                     JMenuItem runMethod = new JMenuItem("このメソッドを実行");
                     runMethod.addActionListener(ev -> runSelectedNode());
                     menu.add(runMethod);
+                    sourceFile = mnd.classInfo.getSourceFile();
+                    line = mnd.methodInfo.getLineNumber();
                 }
                 if (menu.getComponentCount() > 0) {
+                    menu.addSeparator();
+                    addEditorMenuItems(menu, sourceFile, line);
                     menu.show(testTree, e.getX(), e.getY());
                 }
             }
         });
+    }
+
+    /** Returns the tree path of the row at the given point, regardless of the x position (whole row is hit-testable). */
+    private TreePath getRowPathAt(int x, int y) {
+        int row = testTree.getClosestRowForLocation(x, y);
+        if (row < 0) return null;
+        Rectangle bounds = testTree.getRowBounds(row);
+        if (bounds == null || y < bounds.y || y >= bounds.y + bounds.height) return null;
+        return testTree.getPathForRow(row);
+    }
+
+    /** Adds "open in external editor" items (one per configured editor) plus a settings entry. */
+    private void addEditorMenuItems(JPopupMenu menu, Path sourceFile, int line) {
+        boolean any = false;
+        for (int i = 0; i < UserPreferences.EDITOR_SLOTS; i++) {
+            ExternalEditor editor = prefs.getEditor(i);
+            if (!editor.isConfigured()) continue;
+            any = true;
+            JMenuItem item = new JMenuItem("Open with " + editor.displayName());
+            item.setEnabled(sourceFile != null);
+            item.addActionListener(ev -> openInEditor(editor, sourceFile, line));
+            menu.add(item);
+        }
+        if (any) {
+            menu.addSeparator();
+        }
+        JMenuItem settings = new JMenuItem("外部エディタ設定...");
+        settings.addActionListener(ev -> new EditorSettingsDialog(this, prefs).showDialog());
+        menu.add(settings);
+    }
+
+    private void openInEditor(ExternalEditor editor, Path sourceFile, int line) {
+        if (sourceFile == null || !Files.isRegularFile(sourceFile)) {
+            appendLog("ソースファイルが見つかりません: " + sourceFile);
+            return;
+        }
+        try {
+            editor.launch(sourceFile, line);
+            statusLabel.setText(editor.displayName() + " で開きました: " + sourceFile.getFileName());
+        } catch (Exception ex) {
+            appendLog("[エラー] 外部エディタを起動できません (" + editor.displayName() + "): " + ex.getMessage());
+            statusLabel.setText("外部エディタの起動に失敗しました");
+        }
     }
 
     private void initKeyBindings() {
