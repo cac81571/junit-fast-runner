@@ -263,9 +263,34 @@ public class MainFrame extends JFrame {
         if (any) {
             menu.addSeparator();
         }
+        JMenuItem explorer = new JMenuItem("Open in Explorer");
+        explorer.setEnabled(sourceFile != null);
+        explorer.addActionListener(ev -> revealInExplorer(sourceFile));
+        menu.add(explorer);
+        menu.addSeparator();
         JMenuItem settings = new JMenuItem("外部エディタ設定...");
         settings.addActionListener(ev -> new EditorSettingsDialog(this, prefs).showDialog());
         menu.add(settings);
+    }
+
+    /** Opens the file's folder in the OS file manager, selecting the file on Windows. */
+    private void revealInExplorer(Path sourceFile) {
+        if (sourceFile == null || !Files.isRegularFile(sourceFile)) {
+            appendLog("ソースファイルが見つかりません: " + sourceFile);
+            return;
+        }
+        Path abs = sourceFile.toAbsolutePath();
+        try {
+            if (System.getProperty("os.name", "").toLowerCase(Locale.ROOT).contains("win")) {
+                new ProcessBuilder("explorer.exe", "/select," + abs).start();
+            } else if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.OPEN)) {
+                Desktop.getDesktop().open(abs.getParent().toFile());
+            } else {
+                appendLog("このOSではフォルダを開けません: " + abs.getParent());
+            }
+        } catch (Exception ex) {
+            appendLog("[エラー] エクスプローラを開けません: " + ex.getMessage());
+        }
     }
 
     private void openInEditor(ExternalEditor editor, Path sourceFile, int line) {
