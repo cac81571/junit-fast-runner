@@ -1,0 +1,24 @@
+# Build output
+target/
+*.class
+
+# Generated classpath file (created by "cp.txt更新" in each target project)
+cp.txt
+
+# Logs
+*.log
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+.cursor/
+nbproject/
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
